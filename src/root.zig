@@ -32,6 +32,14 @@
 //!   log2(1.5) ≈ 0.58496 = 0.5 + 0.25*a  =>  a ≈ 0.33985 ≈ 0.34.
 //!   Hence  Ĥ = 2k - m - u*(1 + 0.34*(1 - u)).
 //!
+//! The fixed-point form (B) scales by 1024 (2^10), returning an integer
+//! from 0 (0.000 bits) to 8192 (8.000 bits). With
+//! u10 = ((S - 2^m) * 2^10) / 2^m, the formula as originally written is
+//!   Ĥ_int = ((2k - m) * 2^10) - u10 - floor(348 * u10 * (1024 - u10) / 2^20).
+//! This library rounds both terms to nearest instead of truncating /
+//! flooring them (see `entropyFixedFromSumSquares`); that is the ONLY
+//! deviation from the original formula, and it is measured below.
+//!
 //! Measured accuracy (verified by exhaustive sweep over every S that a
 //! 256-byte block can produce, S in [256, 65536], against exact H2):
 //!   * float version:   max error 0.0087 bits  (the 0.009 claim holds)

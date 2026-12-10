@@ -68,26 +68,49 @@ fast path.
 
 ## The formula
 
-Write $S = 2^m(1+u)$, with $m = \lfloor\log_2 S\rfloor$ (a single
-`CLZ` instruction) and $u \in [0, 1)$. Then
+For a block of $N = 2^k$ bytes (e.g. $N = 256 \Rightarrow k = 8$),
+count the frequency $c_i$ of each of the 256 byte values
+($i \in \{0, 1, \dots, 255\}$) and form the sum of squares
 
-$$\log_2 S = m + \log_2(1+u)$$
+$$S = \sum_{i=0}^{255} c_i^2$$
 
-and on $[0, 1)$ the parabola pinned at both ends,
+From $S$, extract the integer binary exponent $m$ (the position of
+the most significant bit) and the normalised fractional part $u$:
+
+$$m = \lfloor\log_2(S)\rfloor, \qquad u = \frac{S - 2^m}{2^m} \in [0, 1)$$
+
+so $S = 2^m(1+u)$ and $\log_2 S = m + \log_2(1+u)$, with $m$ coming
+from a single `CLZ` instruction. On $[0, 1)$ the parabola pinned
+at both ends,
 
 $$\log_2(1+u) \approx u\,(1 + 0.34\,(1-u))$$
 
 matches the midpoint exactly: $\log_2 1.5 \approx 0.58496 =
 0.5 + 0.25a \Rightarrow a \approx 0.33985 \approx 0.34$. Hence the
-closed form:
+closed form (A — continuous, in bits per byte, from 0 to 8):
 
-$$\hat H = 2k - m - u\,(1 + 0.34\,(1-u))$$
+$$\hat H(S) = 2k - m - u\,(1 + 0.34\,(1-u))$$
 
-The fixed-point form scales by 1024 — 0 means 0.000 bits/byte and
-8192 means 8.000 bits/byte — with
-$u_{10} = \mathrm{round}((S-2^m)\cdot 1024 / 2^m)$ and the parabolic
-correction $\mathrm{round}(348 \cdot u_{10}(1024-u_{10}) / 2^{20})$,
-where $348 = \mathrm{round}(0.34 \cdot 1024)$.
+The fixed-point form (B — 100% integer, no `float`, for Zig /
+eBPF / microcontrollers) scales the result by $1024$ ($2^{10}$),
+returning an integer from $0$ (0.000 bits) to $8192$ (8.000 bits).
+Defining $u_{10} = ((S - 2^m) \cdot 2^{10}) \div 2^m$, the formula
+as originally written is:
+
+$$\hat H_{\mathrm{int}} = \bigl((2k - m) \cdot 2^{10}\bigr) - u_{10} - \left\lfloor \frac{348 \cdot u_{10} \cdot (1024 - u_{10})}{2^{20}} \right\rfloor$$
+
+with $348 = \mathrm{round}(0.34 \cdot 1024)$.
+
+**One deliberate deviation, and only one:** this library
+*rounds* instead of truncating — $u_{10}$ is rounded to nearest
+rather than truncated, and the parabolic correction is rounded
+to nearest rather than floored. The continuous formula (A) is
+implemented exactly as written. The deviation is measured, not
+assumed: truncation gives a worst-case error of 0.0108 bits,
+rounding gives 0.0097 (see [Measured accuracy](#measured-accuracy)),
+and both agree exactly on the worked examples (zeros, uniform,
+$S = 384$). The code in `src/root.zig` (`entropyFixedFromSumSquares`)
+and its tests pin this behaviour.
 
 The derivation, step by step — Shannon → Rényi (one logarithm
 instead of 256), $N = 2^k$ (no divisions), binary decomposition
