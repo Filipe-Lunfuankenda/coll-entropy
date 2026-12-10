@@ -1,0 +1,29 @@
+# Zig build outputs
+zig-out/
+.zig-cache/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# C / build artefacts
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+*.wasm
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Local toolchains (the CI installs its own Zig)
+# .local/zig is outside this repo; nothing to ignore here by default.
