@@ -1,0 +1,38 @@
+# CI for coll-entropy: tests + ReleaseFast build + formatting check,
+# on Linux, macOS and Windows, with the pinned Zig version (0.15.1).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Zig 0.15.1
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.15.1
+
+      - name: Run tests
+        run: zig build test
+
+      - name: Check formatting
+        run: zig fmt --check src/ build.zig
+
+      - name: Release build (library + CLI)
+        run: zig build -Doptimize=ReleaseFast
+
+      - name: CLI smoke test
+        run: ./zig-out/bin/coll-entropy --bench
+        shell: bash
