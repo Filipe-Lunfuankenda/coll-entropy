@@ -1,0 +1,5 @@
+# Force LF line endings for Zig sources: `zig fmt --check` rejects
+# CRLF, and Windows checkouts convert to CRLF by default, which
+# broke CI on windows-2022 (2026-12-12).
+*.zig text eol=lf
+*.zon text eol=lf
