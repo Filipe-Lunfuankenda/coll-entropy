@@ -15,7 +15,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Pinned runners, not *-latest: on 2026-12-10 the *-latest images
+        # broke this job (macOS failed in "Run tests" with exit code 2,
+        # Windows with exit code 1, Ubuntu passed). Runner-image drift is
+        # the prime suspect — Zig 0.15.x is known to fail linking against
+        # the too-new SDK on macos-latest (macOS 26), and windows-latest
+        # moved to an MSVC image Zig 0.15's bundled Clang cannot use.
+        # Un-pin only after a green run on *-latest, or when Zig ships
+        # a release that supports the newer images.
+        os: [ubuntu-latest, macos-15, windows-2022]
     steps:
       - uses: actions/checkout@v4
 
@@ -25,7 +33,11 @@ jobs:
           version: 0.15.1
 
       - name: Run tests
-        run: zig build test
+        # --summary all names the failing test in the log; without it a
+        # failure only says the step failed, which is what happened on
+        # 2026-12-10 (macOS exit code 2, no failing test identifiable
+        # from the public annotations).
+        run: zig build test --summary all
 
       - name: Check formatting
         run: zig fmt --check src/ build.zig
@@ -34,5 +46,7 @@ jobs:
         run: zig build -Doptimize=ReleaseFast
 
       - name: CLI smoke test
-        run: ./zig-out/bin/coll-entropy --bench
-        shell: bash
+        # Via `zig build run`, not ./zig-out/bin/coll-entropy: the
+        # binary is coll-entropy.exe on Windows, so the direct path
+        # is not portable. This also runs the ReleaseFast build.
+        run: zig build run -Doptimize=ReleaseFast -- --bench
